@@ -144,8 +144,8 @@ section[data-view].show{display:block}
 <script>
 {
 const Q=["ใครมีแบตโทรศัพท์เหลือมากกว่า 80%", "ใครใช้วอลเปเปอร์โทรศัพท์สายมู", "ใครมีแจ้งเตือนไลน์เกิน 99+", "ใครตั้งเสียงรอสายไลน์เป็นเพลงที่ซื้อมา", "ใครมีเลข 9 อยู่ในเบอร์โทรศัพท์", "ใครติดตาม Facebook วิศวลาดกระบัง", "ใครมีพี่น้อง 2 คนขึ้นไป", "ใครมีใบเสร็จมากกว่า 1 ใบในกระเป๋าตังค์", "ใครพกบัตรพนักงานในกระเป๋าตังค์", "ใครมีรหัสพนักงานที่มีเลข 6 หรือ 9", "ใครพกยาดมมาในงาน", "ใครเคยร้องเพลงบนเวทีในงานคณะ", "ใครพกแก้วมาเองในงาน", "ใครใส่เสื้อสีแดงหรือสีชมพูมางานวันนี้", "ใครมีขนมที่โต๊ะทำงานไม่ขาด", "ใครจำเลขบัตรประชาชน 4 ตัวท้ายของตัวเองได้", "ใครเกิดในเดือนที่ลงท้ายด้วยคำว่า 'ยน'", "ใครมีวันเกิดเป็นเลขคู่", "ใครเกิดในเดือนตุลาคม พฤศจิกายน หรือธันวาคม", "ใครมีอายุเป็นเลขคู่", "ใครมีอายุลงท้ายด้วยเลข 5", "ใครเกิดปีมะเมีย (ปีม้า)", "ใครเกิดวันเสาร์หรือวันอาทิตย์", "ใครมีชื่อเล่น 2 พยางค์", "ใครมีชื่อจริงมากกว่า 3 พยางค์", "ใครมีชื่อภาษาอังกฤษที่มีตัวอักษร E หรือ N หรือ G", "ใครจบจาก สจล.", "ใครเคยทำงานที่คณะนี้มากกว่า 5 ปี", "ใครเดินทางมาทำงานมากกว่า 20 กิโลเมตร", "ใครขับรถมาทำงาน", "ใครขี่มอเตอร์ไซค์มาทำงานเอง", "ใครเดินมาทำงาน", "ใครมีเลข 2 หรือ 7 ในทะเบียนรถ", "ใครเคยเดินทางไปต่างประเทศมากกว่า 3 ประเทศ", "ใครมีสัตว์เลี้ยงที่บ้าน"];
-const TOPIC='kmitl-eng-wonderland-bingo-2027-eed549a7d2';
-const SYNC='https://ntfy.sh/'+TOPIC;
+/* วาง URL ของ Google Apps Script (ลงท้ายด้วย /exec) ไว้ระหว่างเครื่องหมาย ' ' ด้านล่าง */
+const SYNC_URL='https://script.google.com/macros/s/AKfycbwZCVbu-80zHFI8_NGfj7LIboKxmb0BctjbSCiuOkpgUlEtSA-MO_KjjQXNBqbPX3QA9w/exec';
 const LINES=[[0,1,2,3],[4,5,6,7],[8,9,10,11],[12,13,14,15],[0,4,8,12],[1,5,9,13],[2,6,10,14],[3,7,11,15],[0,5,10,15],[3,6,9,12]];
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -175,26 +175,32 @@ function route(){
 }
 addEventListener('hashchange',route);
 
-/* sync via ntfy.sh: every host device publishes the full state; newest wins */
+/* sync via Google Apps Script: host devices poll the shared state; newest t wins */
 function setSync(state,text){for(const id of['sync1','sync2']){const el=$(id);el.className='sync '+state;el.lastElementChild.textContent=text}}
-function connect(){
-  if(es)return;
-  try{
-    es=new EventSource(SYNC+'/sse?since=all');
-    es.onopen=()=>setSync('on','ซิงก์ทุกเครื่องที่เปิดหน้าพิธีกรแล้ว');
-    es.onerror=()=>setSync('off','ออฟไลน์ · ใช้ได้เฉพาะเครื่องนี้ (กำลังลองเชื่อมต่อใหม่)');
-    es.onmessage=e=>{
-      let m;try{m=JSON.parse(e.data)}catch(x){return}
-      if(m.event!=='message')return;
-      let s;try{s=JSON.parse(m.message)}catch(x){return}
-      if(!s||!Array.isArray(s.drawn)||typeof s.t!=='number')return;
-      s.drawn=s.drawn.filter(i=>Number.isInteger(i)&&i>=0&&i<Q.length);
-      if(s.t>G.t)apply(s,true);
-    };
-  }catch(e){setSync('off','ออฟไลน์ · ใช้ได้เฉพาะเครื่องนี้')}
+const okSync=()=>/^https:\/\/script\.google(usercontent)?\.com\//.test(SYNC_URL);
+function take(s){
+  if(!s||!Array.isArray(s.drawn)||typeof s.t!=='number')return;
+  s.drawn=s.drawn.filter(i=>Number.isInteger(i)&&i>=0&&i<Q.length);
+  if(s.t>G.t)apply(s,true);
 }
-function publish(){
-  fetch(SYNC,{method:'POST',body:JSON.stringify(G)}).catch(()=>setSync('off','ส่งข้อมูลไม่สำเร็จ · ตรวจอินเทอร์เน็ต'));
+let polling=false,timer=null,pending=false;
+async function poll(){
+  if(polling||pending)return;polling=true;
+  try{const r=await fetch(SYNC_URL+'?t='+Date.now());take(await r.json());setSync('on','ซิงก์ทุกเครื่องที่เปิดหน้าพิธีกรแล้ว')}
+  catch(e){setSync('off','เชื่อมต่อไม่ได้ · ใช้ได้เฉพาะเครื่องนี้ (กำลังลองใหม่)')}
+  polling=false;
+}
+function connect(){
+  if(timer)return;
+  if(!okSync()){setSync('off','ยังไม่ได้ตั้งค่าการซิงก์ · ใช้ได้เฉพาะเครื่องนี้');return}
+  poll();timer=setInterval(()=>{if(!document.hidden)poll()},2000);
+}
+async function publish(){
+  if(!okSync())return;
+  pending=true;
+  try{const r=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify(G)});take(await r.json());setSync('on','ซิงก์ทุกเครื่องที่เปิดหน้าพิธีกรแล้ว')}
+  catch(e){setSync('off','ส่งข้อมูลไม่สำเร็จ · กำลังลองใหม่');setTimeout(publish,3000)}
+  pending=false;
 }
 
 let rolling=false;
